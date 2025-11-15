@@ -45,6 +45,7 @@ interface LegoState {
   addBrick: (brick: PlacedBrick) => void;
   removeBrick: (id: string) => void;
   clearAll: () => void;
+  loadBricks: (bricks: PlacedBrick[]) => void;
   setSelectedSize: (size: BrickSize) => void;
   setSelectedColor: (color: string) => void;
   setPreviewPosition: (position: [number, number, number] | null) => void;
@@ -101,6 +102,19 @@ export const useLego = create<LegoState>()(
           placedBricks: [],
           history: newHistory,
           historyIndex: newHistory.length - 1
+        };
+      });
+    },
+    
+    loadBricks: (bricks) => {
+      set((state) => {
+        const loadedBricks = bricks.map(b => ({ ...b }));
+        const newHistory = [[...loadedBricks]];
+        
+        return {
+          placedBricks: loadedBricks,
+          history: newHistory,
+          historyIndex: 0
         };
       });
     },

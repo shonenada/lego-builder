@@ -1,6 +1,10 @@
 import { useLego, BRICK_SIZES, LEGO_COLORS } from '@/lib/stores/useLego';
 import { Button } from './ui/button';
-import { Trash2, Undo2, Redo2 } from 'lucide-react';
+import { Trash2, Undo2, Redo2, Save, FolderOpen } from 'lucide-react';
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 
 export function LegoUI() {
   const { 
@@ -13,8 +17,71 @@ export function LegoUI() {
     undo,
     redo,
     canUndo,
-    canRedo
+    canRedo,
+    loadBricks
   } = useLego();
+  
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [loadDialogOpen, setLoadDialogOpen] = useState(false);
+  const [creationName, setCreationName] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedCreations, setSavedCreations] = useState<any[]>([]);
+  const [isLoadingList, setIsLoadingList] = useState(false);
+  
+  const handleSave = async () => {
+    if (!creationName.trim() || placedBricks.length === 0) return;
+    
+    setIsSaving(true);
+    try {
+      const response = await fetch('/api/creations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: creationName,
+          bricksData: placedBricks
+        })
+      });
+      
+      if (response.ok) {
+        setSaveDialogOpen(false);
+        setCreationName('');
+        alert('作品保存成功！');
+      } else {
+        alert('保存失败，请重试');
+      }
+    } catch (error) {
+      console.error('Error saving creation:', error);
+      alert('保存失败，请重试');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  
+  const fetchCreations = async () => {
+    setIsLoadingList(true);
+    try {
+      const response = await fetch('/api/creations');
+      if (response.ok) {
+        const data = await response.json();
+        setSavedCreations(data);
+      }
+    } catch (error) {
+      console.error('Error fetching creations:', error);
+    } finally {
+      setIsLoadingList(false);
+    }
+  };
+  
+  const handleLoad = async (creation: any) => {
+    loadBricks(creation.bricksData);
+    setLoadDialogOpen(false);
+    alert(`已加载作品: ${creation.name}`);
+  };
+  
+  const handleOpenLoadDialog = () => {
+    setLoadDialogOpen(true);
+    fetchCreations();
+  };
   
   return (
     <div className="absolute top-0 left-0 right-0 p-4 pointer-events-none">
@@ -101,6 +168,85 @@ export function LegoUI() {
                     <Redo2 className="w-4 h-4 mr-2" />
                     重做
                   </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        disabled={placedBricks.length === 0}
+                        variant="default"
+                        className="w-full"
+                      >
+                        <Save className="w-4 h-4 mr-2" />
+                        保存
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="bg-white">
+                      <DialogHeader>
+                        <DialogTitle>保存作品</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="name">作品名称</Label>
+                          <Input
+                            id="name"
+                            value={creationName}
+                            onChange={(e) => setCreationName(e.target.value)}
+                            placeholder="输入作品名称..."
+                            className="bg-white"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          onClick={handleSave}
+                          disabled={!creationName.trim() || isSaving}
+                        >
+                          {isSaving ? '保存中...' : '确认保存'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                  <Dialog open={loadDialogOpen} onOpenChange={setLoadDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={handleOpenLoadDialog}
+                      >
+                        <FolderOpen className="w-4 h-4 mr-2" />
+                        加载
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="bg-white max-h-[80vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>加载作品</DialogTitle>
+                      </DialogHeader>
+                      <div className="grid gap-2 py-4">
+                        {isLoadingList ? (
+                          <p className="text-gray-500 text-center py-8">加载中...</p>
+                        ) : savedCreations.length === 0 ? (
+                          <p className="text-gray-500 text-center py-8">暂无保存的作品</p>
+                        ) : (
+                          savedCreations.map((creation) => (
+                            <div
+                              key={creation.id}
+                              className="border rounded-lg p-3 hover:bg-gray-50 cursor-pointer"
+                              onClick={() => handleLoad(creation)}
+                            >
+                              <h3 className="font-medium text-gray-900">{creation.name}</h3>
+                              <p className="text-sm text-gray-600 mt-1">
+                                {creation.bricksData?.length || 0} 块积木
+                              </p>
+                              <p className="text-xs text-gray-400 mt-1">
+                                {new Date(creation.createdAt).toLocaleString('zh-CN')}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
                 </div>
                 <Button
                   onClick={clearAll}
