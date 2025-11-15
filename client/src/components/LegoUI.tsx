@@ -1,6 +1,6 @@
 import { useLego, BRICK_SIZES, LEGO_COLORS } from '@/lib/stores/useLego';
 import { Button } from './ui/button';
-import { Trash2, RotateCcw } from 'lucide-react';
+import { Trash2, Undo2, Redo2 } from 'lucide-react';
 
 export function LegoUI() {
   const { 
@@ -9,7 +9,11 @@ export function LegoUI() {
     setSelectedSize, 
     setSelectedColor,
     clearAll,
-    placedBricks
+    placedBricks,
+    undo,
+    redo,
+    canUndo,
+    canRedo
   } = useLego();
   
   return (
@@ -78,6 +82,26 @@ export function LegoUI() {
                 操作
               </label>
               <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    onClick={undo}
+                    disabled={!canUndo()}
+                    variant="outline"
+                    className="w-full"
+                  >
+                    <Undo2 className="w-4 h-4 mr-2" />
+                    撤销
+                  </Button>
+                  <Button
+                    onClick={redo}
+                    disabled={!canRedo()}
+                    variant="outline"
+                    className="w-full"
+                  >
+                    <Redo2 className="w-4 h-4 mr-2" />
+                    重做
+                  </Button>
+                </div>
                 <Button
                   onClick={clearAll}
                   disabled={placedBricks.length === 0}

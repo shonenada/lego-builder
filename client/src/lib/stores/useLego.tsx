@@ -38,6 +38,8 @@ interface LegoState {
   selectedSize: BrickSize;
   selectedColor: string;
   previewPosition: [number, number, number] | null;
+  history: PlacedBrick[][];
+  historyIndex: number;
   
   // Actions
   addBrick: (brick: PlacedBrick) => void;
@@ -47,6 +49,10 @@ interface LegoState {
   setSelectedColor: (color: string) => void;
   setPreviewPosition: (position: [number, number, number] | null) => void;
   canPlaceBrick: (position: [number, number, number], size: BrickSize) => boolean;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
 }
 
 export const useLego = create<LegoState>()(
@@ -55,21 +61,48 @@ export const useLego = create<LegoState>()(
     selectedSize: BRICK_SIZES[0],
     selectedColor: LEGO_COLORS[0].value,
     previewPosition: null,
+    history: [[]],
+    historyIndex: 0,
     
     addBrick: (brick) => {
-      set((state) => ({
-        placedBricks: [...state.placedBricks, brick]
-      }));
+      set((state) => {
+        const newBricks = [...state.placedBricks, { ...brick }];
+        const newHistory = state.history.slice(0, state.historyIndex + 1);
+        newHistory.push(newBricks.map(b => ({ ...b })));
+        
+        return {
+          placedBricks: newBricks,
+          history: newHistory,
+          historyIndex: newHistory.length - 1
+        };
+      });
     },
     
     removeBrick: (id) => {
-      set((state) => ({
-        placedBricks: state.placedBricks.filter(b => b.id !== id)
-      }));
+      set((state) => {
+        const newBricks = state.placedBricks.filter(b => b.id !== id);
+        const newHistory = state.history.slice(0, state.historyIndex + 1);
+        newHistory.push(newBricks.map(b => ({ ...b })));
+        
+        return {
+          placedBricks: newBricks,
+          history: newHistory,
+          historyIndex: newHistory.length - 1
+        };
+      });
     },
     
     clearAll: () => {
-      set({ placedBricks: [] });
+      set((state) => {
+        const newHistory = state.history.slice(0, state.historyIndex + 1);
+        newHistory.push([]);
+        
+        return {
+          placedBricks: [],
+          history: newHistory,
+          historyIndex: newHistory.length - 1
+        };
+      });
     },
     
     setSelectedSize: (size) => {
@@ -121,6 +154,42 @@ export const useLego = create<LegoState>()(
       }
       
       return true; // No collision
+    },
+    
+    undo: () => {
+      set((state) => {
+        if (state.historyIndex > 0) {
+          const newIndex = state.historyIndex - 1;
+          return {
+            placedBricks: state.history[newIndex].map(b => ({ ...b })),
+            historyIndex: newIndex
+          };
+        }
+        return {};
+      });
+    },
+    
+    redo: () => {
+      set((state) => {
+        if (state.historyIndex < state.history.length - 1) {
+          const newIndex = state.historyIndex + 1;
+          return {
+            placedBricks: state.history[newIndex].map(b => ({ ...b })),
+            historyIndex: newIndex
+          };
+        }
+        return {};
+      });
+    },
+    
+    canUndo: () => {
+      const { historyIndex } = get();
+      return historyIndex > 0;
+    },
+    
+    canRedo: () => {
+      const { historyIndex, history } = get();
+      return historyIndex < history.length - 1;
     }
   }))
 );
